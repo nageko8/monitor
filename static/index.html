@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --surface-0: #f5f5f4;
+    --surface-1: #ffffff;
+    --border: #e4e4e2;
+    --grid: #ececea;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --series-1: #257de0;
+    --series-2: #f47230;
+    --track: #ececea;
+    --good: #0aac23;
+    --warning: #fbb315;
+    --serious: #f18a59;
+    --critical: #dc3c3d;
+    --good-text: #006c10;
+    --critical-text: #b82526;
+    --warning-text: #8a5d00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --surface-0: #111111;
+      --surface-1: #191919;
+      --border: #2c2c2c;
+      --grid: #262626;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --series-1: #338ced;
+      --series-2: #e76624;
+      --track: #2c2c2c;
+      --good-text: #3ccb52;
+      --critical-text: #f07070;
+      --warning-text: #fbb315;
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --surface-0: #111111;
+    --surface-1: #191919;
+    --border: #2c2c2c;
+    --grid: #262626;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --track: #2c2c2c;
+    --good-text: #3ccb52;
+    --critical-text: #f07070;
+    --warning-text: #fbb315;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body.viz-root {
+    background: var(--surface-0);
+    color: var(--text-primary);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+  main { max-width: 1280px; margin: 0 auto; padding: 20px 20px 40px; }
+
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 16px; }
+  header h1 { font-size: 20px; font-weight: 600; margin: 0; display: flex; align-items: center; gap: 10px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--text-secondary); font-size: 13px; }
+  .meta b { color: var(--text-primary); font-weight: 500; }
+  .acciones { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .vivo { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+  .punto { width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
+  .vivo.caido .punto { background: var(--critical); }
+  button {
+    font: inherit; font-size: 12px; color: var(--text-primary); background: var(--surface-1);
+    border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; cursor: pointer;
+  }
+  button:hover { border-color: var(--text-secondary); }
+  button:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+
+  .alertas { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .alerta {
+    display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 8px;
+    background: var(--surface-1); border: 1px solid var(--border); font-size: 13px;
+  }
+  .alerta .ico { font-weight: 700; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; color: #fff; }
+  .alerta.ok .ico { background: var(--good); }
+  .alerta.aviso .ico { background: var(--warning); color: #191919; }
+  .alerta.critico .ico { background: var(--critical); }
+
+  .tarjeta { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .tile .etiqueta { color: var(--text-secondary); font-size: 13px; }
+  .tile .valor { font-size: 28px; font-weight: 600; margin: 2px 0 2px; letter-spacing: -0.01em; }
+  .tile .detalle { color: var(--text-secondary); font-size: 12px; min-height: 18px; }
+  .medidor { height: 8px; border-radius: 4px; background: var(--track); margin-top: 10px; overflow: hidden; }
+  .medidor > i { display: block; height: 100%; border-radius: 4px; background: var(--good); transition: width .4s ease; }
+  .estado { font-size: 12px; margin-top: 6px; display: flex; align-items: center; gap: 6px; }
+  .estado::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .estado.ok { color: var(--good-text); }
+  .estado.aviso { color: var(--warning-text); }
+  .estado.critico { color: var(--critical-text); }
+
+  .graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .grafico h2, .panel h2 { font-size: 14px; font-weight: 600; margin: 0; }
+  .cabecera { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; min-height: 26px; }
+  .cabecera .actual { color: var(--text-secondary); font-size: 13px; }
+  .cabecera button { margin-left: auto; }
+  .leyenda { display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+  .leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+  .leyenda i { width: 12px; height: 2px; border-radius: 1px; display: inline-block; }
+  .lienzo { position: relative; height: 180px; }
+  .lienzo svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .lienzo .eje text { fill: var(--text-secondary); font-size: 11px; }
+  .lienzo .rejilla line { stroke: var(--grid); stroke-width: 1; }
+  .lienzo .base { stroke: var(--border); stroke-width: 1; }
+  .lienzo .linea { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .lienzo .area { opacity: .12; }
+  .lienzo .etq-dir { font-size: 11px; fill: var(--text-primary); }
+  .lienzo .cruz { stroke: var(--text-secondary); stroke-width: 1; stroke-dasharray: 3 3; }
+  .lienzo .marca { stroke: var(--surface-1); stroke-width: 2; }
+  .tooltip {
+    position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.15);
+    white-space: nowrap; display: none; z-index: 2;
+  }
+  .tooltip .hora { color: var(--text-secondary); margin-bottom: 2px; }
+  .tooltip .fila { display: flex; align-items: center; gap: 6px; }
+  .tooltip .fila i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .tabla-datos { display: none; max-height: 180px; overflow: auto; }
+  .grafico.ver-tabla .lienzo, .grafico.ver-tabla .leyenda { display: none; }
+  .grafico.ver-tabla .tabla-datos { display: block; }
+
+  .paneles { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+  .paneles .col { display: grid; gap: 12px; align-content: start; }
+  @media (max-width: 900px) { .paneles { grid-template-columns: 1fr; } .graficos { grid-template-columns: 1fr; } }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 500; color: var(--text-secondary); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  td { padding: 6px 8px; border-bottom: 1px solid var(--grid); }
+  tr:last-child td { border-bottom: 0; }
+  td.der, th.der { text-align: right; }
+  .barra-mini { display: inline-block; width: 48px; height: 4px; border-radius: 2px; background: var(--track); vertical-align: middle; margin-left: 8px; overflow: hidden; }
+  .barra-mini > i { display: block; height: 100%; background: var(--series-1); border-radius: 2px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); }
+  .chip.mal { border-color: var(--critical); color: var(--critical-text); }
+  .etq { font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); color: var(--text-secondary); }
+  .etq.publico { border-color: var(--warning); color: var(--warning-text); }
+  .vacio { color: var(--text-secondary); font-size: 13px; }
+  .tenue { color: var(--text-secondary); }
+</style>
+</head>
+<body class="viz-root">
+<main>
+  <header>
+    <h1><span id="host">—</span></h1>
+    <div class="meta">
+      <span>Sistema <b id="so">—</b></span>
+      <span>Kernel <b id="kernel">—</b></span>
+      <span>IP <b id="ip" class="num">—</b></span>
+      <span>Encendida <b id="uptime" class="num">—</b></span>
+      <span id="virt-wrap">Virtualización <b id="virt">—</b></span>
+    </div>
+    <div class="acciones">
+      <span class="vivo" id="vivo" role="status"><span class="punto"></span><span id="vivo-txt">Conectando…</span></span>
+      <button id="pausa" type="button">Pausar</button>
+      <button id="tema" type="button" aria-label="Cambiar tema">Tema</button>
+      <button id="salir" type="button">Salir</button>
+    </div>
+  </header>
+
+  <div class="alertas" id="alertas" aria-live="polite"></div>
+
+  <section class="tiles" aria-label="Resumen">
+    <div class="tarjeta tile" id="t-cpu"><div class="etiqueta">CPU</div><div class="valor num">—</div><div class="detalle num"></div><div class="medidor"><i></i></div><div class="estado"></div></div>
+    <div class="tarjeta tile" id="t-ram"><div class="etiqueta">Memoria</div><div class="valor num">—</div><div class="detalle num"></div><div class="medidor"><i></i></div><div class="estado"></div></div>
+    <div class="tarjeta tile" id="t-swap"><div class="etiqueta">Swap</div><div class="valor num">—</div><div class="detalle num"></div><div class="medidor"><i></i></div><div class="estado"></div></div>
+    <div class="tarjeta tile" id="t-disco"><div class="etiqueta">Disco /</div><div class="valor num">—</div><div class="detalle num"></div><div class="medidor"><i></i></div><div class="estado"></div></div>
+    <div class="tarjeta tile" id="t-carga"><div class="etiqueta">Carga (1 min)</div><div class="valor num">—</div><div class="detalle num"></div><div class="medidor"><i></i></div><div class="estado"></div></div>
+  </section>
+
+  <section class="graficos">
+    <div class="tarjeta grafico" id="g-cpu"></div>
+    <div class="tarjeta grafico" id="g-ram"></div>
+    <div class="tarjeta grafico" id="g-red"></div>
+    <div class="tarjeta grafico" id="g-disco"></div>
+  </section>
+
+  <section class="paneles">
+    <div class="col">
+      <div class="tarjeta panel">
+        <div class="cabecera"><h2>Procesos</h2><span class="tenue" id="n-procesos"></span></div>
+        <table>
+          <thead><tr><th class="der">PID</th><th>Nombre</th><th>Usuario</th><th class="der">CPU</th><th class="der">Memoria</th></tr></thead>
+          <tbody id="procesos"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="col">
+      <div class="tarjeta panel">
+        <div class="cabecera"><h2>Sesiones</h2></div>
+        <div id="sesiones"></div>
+      </div>
+      <div class="tarjeta panel">
+        <div class="cabecera"><h2>Puertos abiertos</h2></div>
+        <div id="puertos"></div>
+      </div>
+      <div class="tarjeta panel">
+        <div class="cabecera"><h2>Servicios</h2><span class="tenue" id="n-servicios"></span></div>
+        <div id="servicios" class="chips"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// ---------- formato ----------
+function bytes(n, dec = 1) {
+  const u = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return (i === 0 ? Math.round(n) : n.toFixed(n >= 100 ? 0 : dec)) + " " + u[i];
+}
+const tasa = n => bytes(n) + "/s";
+const pct = n => n.toFixed(n >= 10 || n === 0 ? 0 : 1) + " %";
+const hora = t => new Date(t * 1000).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+function duracion(s) {
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : `${m} min`;
+}
+
+// ---------- tema ----------
+const raiz = document.documentElement;
+const temaGuardado = localStorage.getItem("monitor-tema");
+if (temaGuardado) raiz.dataset.theme = temaGuardado;
+$("#tema").addEventListener("click", () => {
+  const oscuroAhora = raiz.dataset.theme ? raiz.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  raiz.dataset.theme = oscuroAhora ? "light" : "dark";
+  localStorage.setItem("monitor-tema", raiz.dataset.theme);
+  redibujar();
+});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redibujar);
+
+// ---------- gráficos ----------
+const GRAFICOS = {
+  cpu:   { el: "#g-cpu",   titulo: "CPU",       series: [{ k: "cpu", n: "CPU", c: "--series-1" }], max: 100, fmt: pct, eje: v => v + "%" },
+  ram:   { el: "#g-ram",   titulo: "Memoria",   series: [{ k: "ram", n: "Memoria", c: "--series-1" }], max: 100, fmt: pct, eje: v => v + "%" },
+  red:   { el: "#g-red",   titulo: "Red",       series: [{ k: "rx", n: "Recibido", c: "--series-1" }, { k: "tx", n: "Enviado", c: "--series-2" }], fmt: tasa, eje: v => bytes(v, 0) },
+  disco: { el: "#g-disco", titulo: "Disco E/S", series: [{ k: "lee", n: "Lectura", c: "--series-1" }, { k: "escribe", n: "Escritura", c: "--series-2" }], fmt: tasa, eje: v => bytes(v, 0) },
+};
+
+function montarGrafico(g) {
+  const el = $(g.el);
+  const leyenda = g.series.length > 1
+    ? `<div class="leyenda">${g.series.map(s => `<span><i style="background:var(${s.c})"></i>${s.n}</span>`).join("")}</div>` : "";
+  el.innerHTML = `
+    <div class="cabecera"><h2>${g.titulo}</h2><span class="actual num"></span><button type="button" aria-pressed="false">Tabla</button></div>
+    ${leyenda}
+    <div class="lienzo"><svg role="img" aria-label="${g.titulo}, últimos minutos"></svg><div class="tooltip"></div></div>
+    <div class="tabla-datos"><table><thead><tr><th>Hora</th>${g.series.map(s => `<th class="der">${s.n}</th>`).join("")}</tr></thead><tbody></tbody></table></div>`;
+  const boton = $("button", el);
+  boton.addEventListener("click", () => {
+    const on = el.classList.toggle("ver-tabla");
+    boton.setAttribute("aria-pressed", on);
+    boton.textContent = on ? "Gráfico" : "Tabla";
+    if (on) llenarTabla(g); else dibujar(g);
+  });
+  const lienzo = $(".lienzo", el);
+  lienzo.addEventListener("pointermove", e => { g.hover = e.clientX - lienzo.getBoundingClientRect().left; dibujarHover(g); });
+  lienzo.addEventListener("pointerleave", () => { g.hover = null; dibujarHover(g); });
+}
+
+function escalaBonita(max) {
+  if (max <= 0) return { tope: 1024, paso: 256 };
+  const bruto = max / 4;
+  const mag = Math.pow(2, Math.floor(Math.log2(bruto)));
+  const paso = [1, 2, 4, 8].map(f => f * mag).find(p => p >= bruto) || mag * 8;
+  return { tope: paso * Math.ceil(max / paso), paso };
+}
+
+function geometria(g) {
+  const svg = $(`${g.el} svg`);
+  const ancho = svg.clientWidth || 400, alto = svg.clientHeight || 180;
+  const izq = g.max ? 36 : 58, der = g.series.length > 1 ? 70 : 12, arr = 8, abj = 22;
+  const datos = historial;
+  let tope, paso;
+  if (g.max) { tope = g.max; paso = 25; }
+  else {
+    const m = Math.max(0, ...datos.flatMap(d => g.series.map(s => d[s.k])));
+    ({ tope, paso } = escalaBonita(m * 1.1));
+  }
+  const t0 = datos.length ? datos[0].t : 0, t1 = datos.length ? datos[datos.length - 1].t : 1;
+  const x = t => izq + (ancho - izq - der) * (t1 === t0 ? 1 : (t - t0) / (t1 - t0));
+  const y = v => arr + (alto - arr - abj) * (1 - Math.min(v, tope) / tope);
+  return { svg, ancho, alto, izq, der, arr, abj, tope, paso, x, y, datos, t0, t1 };
+}
+
+function dibujar(g) {
+  const G = geometria(g);
+  g.geo = G;
+  const { svg, ancho, alto, izq, der, abj, tope, paso, x, y, datos } = G;
+  const css = getComputedStyle(document.body);
+  let h = `<g class="rejilla">`;
+  for (let v = paso; v <= tope + 1e-9; v += paso) h += `<line x1="${izq}" x2="${ancho - der}" y1="${y(v)}" y2="${y(v)}"/>`;
+  h += `</g><line class="base" x1="${izq}" x2="${ancho - der}" y1="${y(0)}" y2="${y(0)}"/><g class="eje">`;
+  for (let v = 0; v <= tope + 1e-9; v += paso) h += `<text x="${izq - 6}" y="${y(v) + 4}" text-anchor="end">${g.eje(v)}</text>`;
+  if (datos.length > 1) {
+    const n = 4;
+    for (let i = 0; i <= n; i++) {
+      const t = G.t0 + (G.t1 - G.t0) * i / n;
+      const anc = i === 0 ? "start" : i === n ? "end" : "middle";
+      h += `<text x="${x(t)}" y="${alto - 4}" text-anchor="${anc}">${new Date(t * 1000).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })}</text>`;
+    }
+  }
+  h += `</g>`;
+  if (datos.length > 1) {
+    const etiquetas = [];
+    for (const s of g.series) {
+      const col = css.getPropertyValue(s.c).trim();
+      const pts = datos.map(d => `${x(d.t).toFixed(1)},${y(d[s.k]).toFixed(1)}`);
+      if (g.series.length === 1)
+        h += `<path class="area" fill="${col}" d="M${x(datos[0].t)},${y(0)}L${pts.join("L")}L${x(datos[datos.length - 1].t)},${y(0)}Z"/>`;
+      h += `<path class="linea" stroke="${col}" d="M${pts.join("L")}"/>`;
+      if (g.series.length > 1) etiquetas.push({ n: s.n, y: y(datos[datos.length - 1][s.k]) });
+    }
+    // etiquetas directas al final de cada línea, separadas para que no choquen
+    etiquetas.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < etiquetas.length; i++) etiquetas[i].y = Math.max(etiquetas[i].y, etiquetas[i - 1].y + 13);
+    for (const e of etiquetas) h += `<text class="etq-dir" x="${ancho - der + 8}" y="${Math.min(e.y, alto - abj) + 4}">${e.n}</text>`;
+  }
+  h += `<g class="hover"></g>`;
+  svg.innerHTML = h;
+  const ult = datos[datos.length - 1];
+  $(`${g.el} .actual`).textContent = ult ? g.series.map(s => (g.series.length > 1 ? s.n + " " : "") + g.fmt(ult[s.k])).join(" · ") : "";
+  dibujarHover(g);
+}
+
+function dibujarHover(g) {
+  const G = g.geo;
+  if (!G) return;
+  const capa = $(`${g.el} .hover`), tip = $(`${g.el} .tooltip`);
+  if (g.hover == null || G.datos.length < 2 || g.hover < G.izq - 10 || g.hover > G.ancho - G.der + 10) {
+    if (capa) capa.innerHTML = ""; tip.style.display = "none"; return;
+  }
+  let mejor = 0, dist = Infinity;
+  G.datos.forEach((d, i) => { const dx = Math.abs(G.x(d.t) - g.hover); if (dx < dist) { dist = dx; mejor = i; } });
+  const d = G.datos[mejor], cx = G.x(d.t);
+  const css = getComputedStyle(document.body);
+  let h = `<line class="cruz" x1="${cx}" x2="${cx}" y1="${G.arr}" y2="${G.y(0)}"/>`;
+  for (const s of g.series) h += `<circle class="marca" cx="${cx}" cy="${G.y(d[s.k])}" r="5" fill="${css.getPropertyValue(s.c).trim()}"/>`;
+  capa.innerHTML = h;
+  tip.innerHTML = `<div class="hora">${hora(d.t)}</div>` + g.series.map(s =>
+    `<div class="fila"><i style="background:var(${s.c})"></i>${s.n}: <b class="num">${g.fmt(d[s.k])}</b></div>`).join("");
+  tip.style.display = "block";
+  const izqTip = cx + 12 + tip.offsetWidth > G.ancho ? cx - 12 - tip.offsetWidth : cx + 12;
+  tip.style.left = izqTip + "px";
+  tip.style.top = "4px";
+}
+
+function llenarTabla(g) {
+  const filas = historial.slice(-30).reverse().map(d =>
+    `<tr><td class="num">${hora(d.t)}</td>${g.series.map(s => `<td class="der num">${g.fmt(d[s.k])}</td>`).join("")}</tr>`);
+  $(`${g.el} tbody`).innerHTML = filas.join("");
+}
+
+function redibujar() {
+  for (const g of Object.values(GRAFICOS)) {
+    if ($(g.el).classList.contains("ver-tabla")) llenarTabla(g); else dibujar(g);
+  }
+}
+
+// ---------- tiles y alertas ----------
+function nivel(valor, [aviso, critico]) { return valor >= critico ? "critico" : valor >= aviso ? "aviso" : "ok"; }
+const TXT_NIVEL = { ok: "Normal", aviso: "Alto", critico: "Crítico" };
+const COLOR_NIVEL = { ok: "var(--good)", aviso: "var(--warning)", critico: "var(--critical)" };
+
+function tile(id, valor, detalle, fraccion, niv) {
+  const el = $(id);
+  $(".valor", el).textContent = valor;
+  $(".detalle", el).textContent = detalle;
+  const barra = $(".medidor > i", el);
+  barra.style.width = Math.max(0, Math.min(100, fraccion * 100)) + "%";
+  barra.style.background = COLOR_NIVEL[niv];
+  const est = $(".estado", el);
+  est.className = "estado " + niv;
+  est.textContent = TXT_NIVEL[niv];
+}
+
+function actualizarTiles(e) {
+  const u = e.ultima, um = e.umbrales, nuc = e.fijo.nucleos;
+  if (!u) return;
+  const niveles = {
+    cpu: nivel(u.cpu, um.cpu), ram: nivel(u.ram, um.ram), swap: nivel(u.swap, um.swap),
+    disco: nivel(u.disco, um.disco), carga: nivel(u.carga[0], um.carga),
+  };
+  tile("#t-cpu", pct(u.cpu), `E/S en espera ${pct(u.iowait)} · ${nuc} núcleo${nuc > 1 ? "s" : ""}`, u.cpu / 100, niveles.cpu);
+  tile("#t-ram", pct(u.ram), `${bytes(u.ram_usado)} de ${bytes(u.ram_total)}`, u.ram / 100, niveles.ram);
+  tile("#t-swap", u.swap_total ? pct(u.swap) : "—", u.swap_total ? `${bytes(u.swap_usado)} de ${bytes(u.swap_total)}` : "Sin swap", u.swap / 100, niveles.swap);
+  tile("#t-disco", pct(u.disco), `${bytes(u.disco_total - u.disco_usado)} libres de ${bytes(u.disco_total)}`, u.disco / 100, niveles.disco);
+  tile("#t-carga", u.carga[0].toFixed(2), `5 min ${u.carga[1].toFixed(2)} · 15 min ${u.carga[2].toFixed(2)}`, u.carga[0] / (2 * nuc), niveles.carga);
+
+  const nombres = { cpu: "CPU", ram: "Memoria", swap: "Swap", disco: "Disco", carga: "Carga" };
+  const alertas = Object.entries(niveles).filter(([, n]) => n !== "ok")
+    .map(([k, n]) => ({ n, txt: `${nombres[k]}: ${TXT_NIVEL[n].toLowerCase()}` }));
+  for (const f of e.servicios.fallidos) alertas.push({ n: "critico", txt: `Servicio fallido: ${f}` });
+  const publicos = e.puertos.filter(p => p.publico).length;
+  if (!alertas.length) alertas.push({ n: "ok", txt: `Todo en orden · ${publicos} puerto${publicos === 1 ? "" : "s"} expuesto${publicos === 1 ? "" : "s"} a la red` });
+  const ICO = { ok: "✓", aviso: "!", critico: "×" };
+  $("#alertas").innerHTML = alertas.map(a => `<span class="alerta ${a.n}"><span class="ico" aria-hidden="true">${ICO[a.n]}</span>${esc(a.txt)}</span>`).join("");
+}
+
+function actualizarPaneles(e) {
+  const f = e.fijo;
+  $("#host").textContent = f.host;
+  document.title = `${f.host} · Monitor`;
+  $("#so").textContent = f.so;
+  $("#kernel").textContent = f.kernel;
+  $("#virt").textContent = f.virt;
+  $("#virt-wrap").hidden = f.virt === "none";
+  $("#ip").textContent = e.ip;
+  if (e.ultima) { $("#uptime").textContent = duracion(e.ultima.uptime); $("#n-procesos").textContent = `${e.ultima.procesos} en total`; }
+
+  const maxRss = Math.max(1, ...e.procesos.map(p => p.rss));
+  $("#procesos").innerHTML = e.procesos.map(p => `<tr>
+      <td class="der num tenue">${p.pid}</td><td>${esc(p.nombre)}</td><td class="tenue">${esc(p.usuario)}</td>
+      <td class="der num">${p.cpu.toFixed(1)} %</td>
+      <td class="der num">${bytes(p.rss)}<span class="barra-mini" aria-hidden="true"><i style="width:${100 * p.rss / maxRss}%"></i></span></td></tr>`).join("");
+
+  $("#sesiones").innerHTML = e.sesiones.length ? `<table><tbody>${e.sesiones.map(s =>
+    `<tr><td>${esc(s.usuario)}</td><td class="tenue">${esc(s.terminal)}</td><td class="num">${esc(s.origen)}</td></tr>`).join("")}</tbody></table>`
+    : `<div class="vacio">Nadie conectado</div>`;
+
+  $("#puertos").innerHTML = e.puertos.length ? `<table><tbody>${e.puertos.map(p =>
+    `<tr><td class="num">${esc(p.puerto)}</td><td class="tenue">${esc(p.proto)}</td><td class="num tenue">${esc(p.direccion)}</td>
+     <td class="der"><span class="etq ${p.publico ? "publico" : ""}">${p.publico ? "Red" : "Solo local"}</span></td></tr>`).join("")}</tbody></table>`
+    : `<div class="vacio">Ninguno</div>`;
+
+  $("#n-servicios").textContent = `${e.servicios.activos.length} activos`;
+  $("#servicios").innerHTML = e.servicios.fallidos.map(s => `<span class="chip mal">× ${esc(s)}</span>`).join("")
+    + e.servicios.activos.map(s => `<span class="chip">${esc(s)}</span>`).join("");
+}
+
+// ---------- bucle ----------
+$("#salir").addEventListener("click", () => { location.href = "/salir"; });
+let historial = [], pausado = false, intervalo = 2000, ultimoT = 0;
+$("#pausa").addEventListener("click", () => {
+  pausado = !pausado;
+  $("#pausa").textContent = pausado ? "Reanudar" : "Pausar";
+  $("#vivo-txt").textContent = pausado ? "En pausa" : "En vivo";
+});
+
+async function consultar() {
+  if (!pausado) {
+    try {
+      const r = await fetch(`/api/estado?desde=${ultimoT}`, { cache: "no-store" });
+      if (r.status === 401) { location.href = "/login"; return; }
+      if (!r.ok) throw new Error(r.status);
+      const e = await r.json();
+      intervalo = e.intervalo * 1000;
+      const limite = (e.ultima ? e.ultima.t : 0) - 15 * 60;
+      historial = historial.concat(e.historial).filter(d => d.t >= limite);
+      if (historial.length) ultimoT = historial[historial.length - 1].t;
+      actualizarTiles(e);
+      actualizarPaneles(e);
+      redibujar();
+      $("#vivo").classList.remove("caido");
+      $("#vivo-txt").textContent = "En vivo";
+    } catch {
+      $("#vivo").classList.add("caido");
+      $("#vivo-txt").textContent = "Sin conexión";
+    }
+  }
+  setTimeout(consultar, intervalo);
+}
+
+Object.values(GRAFICOS).forEach(montarGrafico);
+addEventListener("resize", redibujar);
+consultar();
+</script>
+</body>
+</html>
