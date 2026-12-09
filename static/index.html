@@ -154,7 +154,7 @@
   td.der, th.der { text-align: right; }
   .barra-mini { display: inline-block; width: 48px; height: 4px; border-radius: 2px; background: var(--track); vertical-align: middle; margin-left: 8px; overflow: hidden; }
   .barra-mini > i { display: block; height: 100%; background: var(--series-1); border-radius: 2px; }
-  @media (max-width: 480px) { .barra-mini { display: none; } th, td { padding: 6px 4px; } }
+  @media (max-width: 480px) { .barra-mini { display: none; } th, td { padding: 6px 3px; } }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { overflow-wrap: anywhere; min-width: 0; font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); }
   .chip.mal { border-color: var(--critical); color: var(--critical-text); }
@@ -504,11 +504,13 @@ async function consultar() {
       actualizarPaneles(e);
       redibujar();
       $("#salir").hidden = e.auth === false;
+      $("main").classList.remove("obsoleto");
+      if (pausado) return setTimeout(consultar, intervalo);  // se pausó durante la consulta
       $("#vivo").classList.remove("caido");
       $("#vivo").classList.add("en-vivo");
       $("#vivo-txt").textContent = "En vivo";
-      $("main").classList.remove("obsoleto");
     } catch {
+      if (pausado) return setTimeout(consultar, intervalo);
       $("#vivo").classList.remove("en-vivo");
       $("#vivo").classList.add("caido");
       $("#vivo-txt").textContent = historial.length ? `Sin conexión · datos de ${hora(historial[historial.length - 1].t)}` : "Sin conexión";
