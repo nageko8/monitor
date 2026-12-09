@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Monitor</title>
 <style>
-  .viz-root {
+  :root {
     color-scheme: light;
     --surface-0: #f5f5f4;
     --surface-1: #ffffff;
@@ -25,7 +25,7 @@
     --warning-text: #8a5d00;
   }
   @media (prefers-color-scheme: dark) {
-    :root:where(:not([data-theme="light"])) .viz-root {
+    :root:where(:not([data-theme="light"])) {
       color-scheme: dark;
       --surface-0: #111111;
       --surface-1: #191919;
@@ -41,7 +41,7 @@
       --warning-text: #fbb315;
     }
   }
-  :root[data-theme="dark"] .viz-root {
+  :root[data-theme="dark"] {
     color-scheme: dark;
     --surface-0: #111111;
     --surface-1: #191919;
@@ -59,6 +59,7 @@
 
   * { box-sizing: border-box; }
   html, body { margin: 0; }
+  html { background: var(--surface-0); }
   body.viz-root {
     background: var(--surface-0);
     color: var(--text-primary);
@@ -67,14 +68,16 @@
   }
   .num { font-variant-numeric: tabular-nums; }
   main { max-width: 1280px; margin: 0 auto; padding: 20px 20px 40px; }
+  main.obsoleto > :not(header) { opacity: .45; filter: grayscale(1); transition: opacity .3s; }
 
   header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 16px; }
-  header h1 { font-size: 20px; font-weight: 600; margin: 0; display: flex; align-items: center; gap: 10px; }
+  header h1 { font-size: 20px; font-weight: 600; margin: 0; display: flex; align-items: center; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
   .meta { display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--text-secondary); font-size: 13px; }
-  .meta b { color: var(--text-primary); font-weight: 500; }
+  .meta b { color: var(--text-primary); font-weight: 500; overflow-wrap: anywhere; }
   .acciones { margin-left: auto; display: flex; gap: 8px; align-items: center; }
   .vivo { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); }
-  .punto { width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
+  .punto { width: 8px; height: 8px; border-radius: 50%; background: var(--text-secondary); }
+  .vivo.en-vivo .punto { background: var(--good); }
   .vivo.caido .punto { background: var(--critical); }
   button {
     font: inherit; font-size: 12px; color: var(--text-primary); background: var(--surface-1);
@@ -93,15 +96,16 @@
   .alerta.aviso .ico { background: var(--warning); color: #191919; }
   .alerta.critico .ico { background: var(--critical); }
 
-  .tarjeta { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .tarjeta { min-width: 0; background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 12px; }
   .tile .etiqueta { color: var(--text-secondary); font-size: 13px; }
   .tile .valor { font-size: 28px; font-weight: 600; margin: 2px 0 2px; letter-spacing: -0.01em; }
   .tile .detalle { color: var(--text-secondary); font-size: 12px; min-height: 18px; }
   .medidor { height: 8px; border-radius: 4px; background: var(--track); margin-top: 10px; overflow: hidden; }
-  .medidor > i { display: block; height: 100%; border-radius: 4px; background: var(--good); transition: width .4s ease; }
+  .medidor > i { display: block; width: 0; height: 100%; border-radius: 4px; background: var(--good); transition: width .4s ease; }
   .estado { font-size: 12px; margin-top: 6px; display: flex; align-items: center; gap: 6px; }
   .estado::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .estado:empty { display: none; }
   .estado.ok { color: var(--good-text); }
   .estado.aviso { color: var(--warning-text); }
   .estado.critico { color: var(--critical-text); }
@@ -109,12 +113,12 @@
   .graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px; margin-bottom: 12px; }
   .grafico h2, .panel h2 { font-size: 14px; font-weight: 600; margin: 0; }
   .cabecera { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; min-height: 26px; }
-  .cabecera .actual { color: var(--text-secondary); font-size: 13px; }
+  .cabecera .actual { color: var(--text-secondary); font-size: 13px; min-width: 0; }
   .cabecera button { margin-left: auto; }
   .leyenda { display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
   .leyenda span { display: inline-flex; align-items: center; gap: 6px; }
   .leyenda i { width: 12px; height: 2px; border-radius: 1px; display: inline-block; }
-  .lienzo { position: relative; height: 180px; }
+  .lienzo { position: relative; height: 180px; touch-action: pan-y; }
   .lienzo svg { display: block; width: 100%; height: 100%; overflow: visible; }
   .lienzo .eje text { fill: var(--text-secondary); font-size: 11px; }
   .lienzo .rejilla line { stroke: var(--grid); stroke-width: 1; }
@@ -136,20 +140,25 @@
   .grafico.ver-tabla .lienzo, .grafico.ver-tabla .leyenda { display: none; }
   .grafico.ver-tabla .tabla-datos { display: block; }
 
-  .paneles { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
-  .paneles .col { display: grid; gap: 12px; align-content: start; }
-  @media (max-width: 900px) { .paneles { grid-template-columns: 1fr; } .graficos { grid-template-columns: 1fr; } }
+  .paneles { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; }
+  .paneles .col { display: grid; gap: 12px; align-content: start; min-width: 0; }
+  @media (max-width: 900px) { .paneles { grid-template-columns: minmax(0, 1fr); } .graficos { grid-template-columns: minmax(0, 1fr); } }
+  .desplazable { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th { text-align: left; font-weight: 500; color: var(--text-secondary); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
-  td { padding: 6px 8px; border-bottom: 1px solid var(--grid); }
+  th { white-space: nowrap; text-align: left; font-weight: 500; color: var(--text-secondary); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  td { padding: 6px 8px; border-bottom: 1px solid var(--grid); overflow-wrap: anywhere; }
+  td.der, td.nw { white-space: nowrap; overflow-wrap: normal; }
+  td.corta { max-width: 0; width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  td.corta + td.corta { width: 20%; }
   tr:last-child td { border-bottom: 0; }
   td.der, th.der { text-align: right; }
   .barra-mini { display: inline-block; width: 48px; height: 4px; border-radius: 2px; background: var(--track); vertical-align: middle; margin-left: 8px; overflow: hidden; }
   .barra-mini > i { display: block; height: 100%; background: var(--series-1); border-radius: 2px; }
+  @media (max-width: 480px) { .barra-mini { display: none; } th, td { padding: 6px 3px; } }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); }
+  .chip { overflow-wrap: anywhere; min-width: 0; font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); }
   .chip.mal { border-color: var(--critical); color: var(--critical-text); }
-  .etq { font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); color: var(--text-secondary); }
+  .etq { white-space: nowrap; font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border); color: var(--text-secondary); }
   .etq.publico { border-color: var(--warning); color: var(--warning-text); }
   .vacio { color: var(--text-secondary); font-size: 13px; }
   .tenue { color: var(--text-secondary); }
@@ -170,7 +179,7 @@
       <span class="vivo" id="vivo" role="status"><span class="punto"></span><span id="vivo-txt">Conectando…</span></span>
       <button id="pausa" type="button">Pausar</button>
       <button id="tema" type="button" aria-label="Cambiar tema">Tema</button>
-      <button id="salir" type="button">Salir</button>
+      <button id="salir" type="button" hidden>Salir</button>
     </div>
   </header>
 
@@ -195,10 +204,10 @@
     <div class="col">
       <div class="tarjeta panel">
         <div class="cabecera"><h2>Procesos</h2><span class="tenue" id="n-procesos"></span></div>
-        <table>
+        <div class="desplazable"><table>
           <thead><tr><th class="der">PID</th><th>Nombre</th><th>Usuario</th><th class="der">CPU</th><th class="der">Memoria</th></tr></thead>
           <tbody id="procesos"></tbody>
-        </table>
+        </table></div>
       </div>
     </div>
     <div class="col">
@@ -228,10 +237,17 @@ function bytes(n, dec = 1) {
   const u = ["B", "KB", "MB", "GB", "TB"];
   let i = 0;
   while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
-  return (i === 0 ? Math.round(n) : n.toFixed(n >= 100 ? 0 : dec)) + " " + u[i];
+  return (i === 0 ? Math.round(n) : n.toFixed(n >= 100 ? 0 : dec)) + "\u00a0" + u[i];
+}
+// eje: sin redondear a enteros para que no se repitan etiquetas (1.5 MB, 1.25 MB…)
+function ejeBytes(n) {
+  const u = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return +n.toFixed(2) + "\u00a0" + u[i];
 }
 const tasa = n => bytes(n) + "/s";
-const pct = n => n.toFixed(n >= 10 || n === 0 ? 0 : 1) + " %";
+const pct = n => n.toFixed(n >= 9.95 || n === 0 ? 0 : 1) + "\u00a0%";
 const hora = t => new Date(t * 1000).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 function duracion(s) {
   const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
@@ -254,8 +270,8 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redibujar)
 const GRAFICOS = {
   cpu:   { el: "#g-cpu",   titulo: "CPU",       series: [{ k: "cpu", n: "CPU", c: "--series-1" }], max: 100, fmt: pct, eje: v => v + "%" },
   ram:   { el: "#g-ram",   titulo: "Memoria",   series: [{ k: "ram", n: "Memoria", c: "--series-1" }], max: 100, fmt: pct, eje: v => v + "%" },
-  red:   { el: "#g-red",   titulo: "Red",       series: [{ k: "rx", n: "Recibido", c: "--series-1" }, { k: "tx", n: "Enviado", c: "--series-2" }], fmt: tasa, eje: v => bytes(v, 0) },
-  disco: { el: "#g-disco", titulo: "Disco E/S", series: [{ k: "lee", n: "Lectura", c: "--series-1" }, { k: "escribe", n: "Escritura", c: "--series-2" }], fmt: tasa, eje: v => bytes(v, 0) },
+  red:   { el: "#g-red",   titulo: "Red",       series: [{ k: "rx", n: "Recibido", c: "--series-1" }, { k: "tx", n: "Enviado", c: "--series-2" }], fmt: tasa, eje: ejeBytes },
+  disco: { el: "#g-disco", titulo: "Disco E/S", series: [{ k: "lee", n: "Lectura", c: "--series-1" }, { k: "escribe", n: "Escritura", c: "--series-2" }], fmt: tasa, eje: ejeBytes },
 };
 
 function montarGrafico(g) {
@@ -275,12 +291,19 @@ function montarGrafico(g) {
     if (on) llenarTabla(g); else dibujar(g);
   });
   const lienzo = $(".lienzo", el);
-  lienzo.addEventListener("pointermove", e => { g.hover = e.clientX - lienzo.getBoundingClientRect().left; dibujarHover(g); });
-  lienzo.addEventListener("pointerleave", () => { g.hover = null; dibujarHover(g); });
+  const ocultar = () => { clearTimeout(g.temporizador); g.hover = null; dibujarHover(g); };
+  const mover = e => { clearTimeout(g.temporizador); g.hover = e.clientX - lienzo.getBoundingClientRect().left; dibujarHover(g); };
+  // con el dedo no hay "hover": se mantiene unos segundos o hasta tocar fuera
+  const salir = e => { if (e.pointerType === "mouse") ocultar(); else { clearTimeout(g.temporizador); g.temporizador = setTimeout(ocultar, 4000); } };
+  lienzo.addEventListener("pointermove", mover);
+  lienzo.addEventListener("pointerdown", mover);
+  lienzo.addEventListener("pointerleave", salir);
+  lienzo.addEventListener("pointercancel", salir);
+  document.addEventListener("pointerdown", e => { if (g.hover != null && !lienzo.contains(e.target)) ocultar(); });
 }
 
 function escalaBonita(max) {
-  if (max <= 0) return { tope: 1024, paso: 256 };
+  max = Math.max(max, 1024); // escala mínima: 1 KB/s
   const bruto = max / 4;
   const mag = Math.pow(2, Math.floor(Math.log2(bruto)));
   const paso = [1, 2, 4, 8].map(f => f * mag).find(p => p >= bruto) || mag * 8;
@@ -314,11 +337,14 @@ function dibujar(g) {
   h += `</g><line class="base" x1="${izq}" x2="${ancho - der}" y1="${y(0)}" y2="${y(0)}"/><g class="eje">`;
   for (let v = 0; v <= tope + 1e-9; v += paso) h += `<text x="${izq - 6}" y="${y(v) + 4}" text-anchor="end">${g.eje(v)}</text>`;
   if (datos.length > 1) {
-    const n = 4;
-    for (let i = 0; i <= n; i++) {
-      const t = G.t0 + (G.t1 - G.t0) * i / n;
-      const anc = i === 0 ? "start" : i === n ? "end" : "middle";
-      h += `<text x="${x(t)}" y="${alto - 4}" text-anchor="${anc}">${new Date(t * 1000).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })}</text>`;
+    // marcas en horas redondas, tantas como quepan sin solaparse
+    const util = ancho - izq - der, lapso = G.t1 - G.t0;
+    const paso = [1, 2, 5, 10, 15, 20, 30, 60, 120, 300, 600, 900, 1800, 3600].find(p => util * p / lapso >= (p < 60 ? 76 : 50)) || 3600;
+    const opc = paso < 60 ? { hour: "2-digit", minute: "2-digit", second: "2-digit" } : { hour: "2-digit", minute: "2-digit" };
+    const medio = paso < 60 ? 26 : 17, desf = -new Date().getTimezoneOffset() * 60;
+    for (let t = Math.ceil((G.t0 + desf) / paso) * paso - desf; t <= G.t1; t += paso) {
+      const px = x(t), anc = px - medio < 0 ? "start" : px + medio > ancho ? "end" : "middle";
+      h += `<text x="${px}" y="${alto - 4}" text-anchor="${anc}">${new Date(t * 1000).toLocaleTimeString("es", opc)}</text>`;
     }
   }
   h += `</g>`;
@@ -334,13 +360,15 @@ function dibujar(g) {
     }
     // etiquetas directas al final de cada línea, separadas para que no choquen
     etiquetas.sort((a, b) => a.y - b.y);
-    for (let i = 1; i < etiquetas.length; i++) etiquetas[i].y = Math.max(etiquetas[i].y, etiquetas[i - 1].y + 13);
-    for (const e of etiquetas) h += `<text class="etq-dir" x="${ancho - der + 8}" y="${Math.min(e.y, alto - abj) + 4}">${e.n}</text>`;
+    const n = etiquetas.length, arriba = G.arr + 4, abajo = alto - abj;
+    for (let i = 0; i < n; i++) etiquetas[i].y = Math.max(i ? etiquetas[i - 1].y + 13 : arriba, Math.min(etiquetas[i].y, abajo));
+    for (let i = n - 1; i >= 0; i--) etiquetas[i].y = Math.max(arriba, Math.min(etiquetas[i].y, i < n - 1 ? etiquetas[i + 1].y - 13 : abajo));
+    for (const e of etiquetas) h += `<text class="etq-dir" x="${ancho - der + 8}" y="${e.y + 4}">${e.n}</text>`;
   }
   h += `<g class="hover"></g>`;
   svg.innerHTML = h;
   const ult = datos[datos.length - 1];
-  $(`${g.el} .actual`).textContent = ult ? g.series.map(s => (g.series.length > 1 ? s.n + " " : "") + g.fmt(ult[s.k])).join(" · ") : "";
+  $(`${g.el} .actual`).textContent = ult ? g.series.map(s => (g.series.length > 1 ? s.n + "\u00a0" : "") + g.fmt(ult[s.k])).join(" · ") : "";
   dibujarHover(g);
 }
 
@@ -388,18 +416,19 @@ function tile(id, valor, detalle, fraccion, niv) {
   $(".valor", el).textContent = valor;
   $(".detalle", el).textContent = detalle;
   const barra = $(".medidor > i", el);
-  barra.style.width = Math.max(0, Math.min(100, fraccion * 100)) + "%";
-  barra.style.background = COLOR_NIVEL[niv];
+  $(".medidor", el).style.visibility = niv ? "" : "hidden";
+  barra.style.width = niv ? Math.max(0, Math.min(100, fraccion * 100)) + "%" : "0";
+  barra.style.background = COLOR_NIVEL[niv] || "";
   const est = $(".estado", el);
-  est.className = "estado " + niv;
-  est.textContent = TXT_NIVEL[niv];
+  est.className = "estado " + (niv || "");
+  est.textContent = TXT_NIVEL[niv] || "";
 }
 
 function actualizarTiles(e) {
   const u = e.ultima, um = e.umbrales, nuc = e.fijo.nucleos;
   if (!u) return;
   const niveles = {
-    cpu: nivel(u.cpu, um.cpu), ram: nivel(u.ram, um.ram), swap: nivel(u.swap, um.swap),
+    cpu: nivel(u.cpu, um.cpu), ram: nivel(u.ram, um.ram), swap: u.swap_total ? nivel(u.swap, um.swap) : null,
     disco: nivel(u.disco, um.disco), carga: nivel(u.carga[0], um.carga),
   };
   tile("#t-cpu", pct(u.cpu), `E/S en espera ${pct(u.iowait)} · ${nuc} núcleo${nuc > 1 ? "s" : ""}`, u.cpu / 100, niveles.cpu);
@@ -409,7 +438,7 @@ function actualizarTiles(e) {
   tile("#t-carga", u.carga[0].toFixed(2), `5 min ${u.carga[1].toFixed(2)} · 15 min ${u.carga[2].toFixed(2)}`, u.carga[0] / (2 * nuc), niveles.carga);
 
   const nombres = { cpu: "CPU", ram: "Memoria", swap: "Swap", disco: "Disco", carga: "Carga" };
-  const alertas = Object.entries(niveles).filter(([, n]) => n !== "ok")
+  const alertas = Object.entries(niveles).filter(([, n]) => n && n !== "ok")
     .map(([k, n]) => ({ n, txt: `${nombres[k]}: ${TXT_NIVEL[n].toLowerCase()}` }));
   for (const f of e.servicios.fallidos) alertas.push({ n: "critico", txt: `Servicio fallido: ${f}` });
   const publicos = e.puertos.filter(p => p.publico).length;
@@ -430,23 +459,24 @@ function actualizarPaneles(e) {
   if (e.ultima) { $("#uptime").textContent = duracion(e.ultima.uptime); $("#n-procesos").textContent = `${e.ultima.procesos} en total`; }
 
   const maxRss = Math.max(1, ...e.procesos.map(p => p.rss));
-  $("#procesos").innerHTML = e.procesos.map(p => `<tr>
-      <td class="der num tenue">${p.pid}</td><td>${esc(p.nombre)}</td><td class="tenue">${esc(p.usuario)}</td>
-      <td class="der num">${p.cpu.toFixed(1)} %</td>
-      <td class="der num">${bytes(p.rss)}<span class="barra-mini" aria-hidden="true"><i style="width:${100 * p.rss / maxRss}%"></i></span></td></tr>`).join("");
+  $("#procesos").innerHTML = e.procesos.length ? e.procesos.map(p => `<tr>
+      <td class="der num tenue">${p.pid}</td><td class="corta" title="${esc(p.nombre)}">${esc(p.nombre)}</td><td class="corta tenue" title="${esc(p.usuario)}">${esc(p.usuario)}</td>
+      <td class="der num">${p.cpu.toFixed(1)}&nbsp;%</td>
+      <td class="der num">${bytes(p.rss)}<span class="barra-mini" aria-hidden="true"><i style="width:${100 * p.rss / maxRss}%"></i></span></td></tr>`).join("")
+    : `<tr><td colspan="5" class="vacio">Sin procesos</td></tr>`;
 
   $("#sesiones").innerHTML = e.sesiones.length ? `<table><tbody>${e.sesiones.map(s =>
-    `<tr><td>${esc(s.usuario)}</td><td class="tenue">${esc(s.terminal)}</td><td class="num">${esc(s.origen)}</td></tr>`).join("")}</tbody></table>`
+    `<tr><td>${esc(s.usuario)}</td><td class="tenue nw">${esc(s.terminal)}</td><td class="num">${esc(s.origen)}</td></tr>`).join("")}</tbody></table>`
     : `<div class="vacio">Nadie conectado</div>`;
 
   $("#puertos").innerHTML = e.puertos.length ? `<table><tbody>${e.puertos.map(p =>
-    `<tr><td class="num">${esc(p.puerto)}</td><td class="tenue">${esc(p.proto)}</td><td class="num tenue">${esc(p.direccion)}</td>
+    `<tr><td class="num nw">${esc(p.puerto)}</td><td class="tenue nw">${esc(p.proto)}</td><td class="num tenue">${esc(p.direccion)}</td>
      <td class="der"><span class="etq ${p.publico ? "publico" : ""}">${p.publico ? "Red" : "Solo local"}</span></td></tr>`).join("")}</tbody></table>`
     : `<div class="vacio">Ninguno</div>`;
 
   $("#n-servicios").textContent = `${e.servicios.activos.length} activos`;
-  $("#servicios").innerHTML = e.servicios.fallidos.map(s => `<span class="chip mal">× ${esc(s)}</span>`).join("")
-    + e.servicios.activos.map(s => `<span class="chip">${esc(s)}</span>`).join("");
+  $("#servicios").innerHTML = (e.servicios.fallidos.map(s => `<span class="chip mal">× ${esc(s)}</span>`).join("")
+    + e.servicios.activos.map(s => `<span class="chip">${esc(s)}</span>`).join("")) || `<div class="vacio">Ninguno</div>`;
 }
 
 // ---------- bucle ----------
@@ -455,7 +485,8 @@ let historial = [], pausado = false, intervalo = 2000, ultimoT = 0;
 $("#pausa").addEventListener("click", () => {
   pausado = !pausado;
   $("#pausa").textContent = pausado ? "Reanudar" : "Pausar";
-  $("#vivo-txt").textContent = pausado ? "En pausa" : "En vivo";
+  $("#vivo").classList.remove("en-vivo", "caido");
+  $("#vivo-txt").textContent = pausado ? "En pausa" : "Conectando…";
 });
 
 async function consultar() {
@@ -472,11 +503,18 @@ async function consultar() {
       actualizarTiles(e);
       actualizarPaneles(e);
       redibujar();
+      $("#salir").hidden = e.auth === false;
+      $("main").classList.remove("obsoleto");
+      if (pausado) return setTimeout(consultar, intervalo);  // se pausó durante la consulta
       $("#vivo").classList.remove("caido");
+      $("#vivo").classList.add("en-vivo");
       $("#vivo-txt").textContent = "En vivo";
     } catch {
+      if (pausado) return setTimeout(consultar, intervalo);
+      $("#vivo").classList.remove("en-vivo");
       $("#vivo").classList.add("caido");
-      $("#vivo-txt").textContent = "Sin conexión";
+      $("#vivo-txt").textContent = historial.length ? `Sin conexión · datos de ${hora(historial[historial.length - 1].t)}` : "Sin conexión";
+      $("main").classList.toggle("obsoleto", historial.length > 0);
     }
   }
   setTimeout(consultar, intervalo);
