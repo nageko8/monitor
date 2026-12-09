@@ -483,7 +483,7 @@ class Manejador(BaseHTTPRequestHandler):
                         desde = float(par[6:])
                     except ValueError:
                         pass
-            self._enviar(200, json.dumps(monitor.estado(desde)), "application/json")
+            self._enviar(200, json.dumps({**monitor.estado(desde), "auth": HASH is not None}), "application/json")
         else:
             self._enviar(404, "no encontrado", "text/plain; charset=utf-8")
 
